@@ -2,6 +2,7 @@ from PIL import Image, ImageDraw
 
 class ImageHelper:
     def __init__(self, grid_dimensions):
+        self.grid_dimensions = grid_dimensions
         width, height = grid_dimensions[0] * 210, grid_dimensions[1] * 210
         self.image = Image.new("RGB", (width, height), color=(200, 200, 200))
         self.draw = ImageDraw.Draw(self.image)
@@ -13,6 +14,12 @@ class ImageHelper:
         for x in range(1, grid_dimensions[0] + 1):
             y_value = x * 210
             self.draw.line([(0, y_value), (height, y_value)], fill=(0, 0, 0), width=10)
+
+    def reset_image(self, grid_dimensions = None):
+        if (grid_dimensions == None):
+            self.__init__(self.grid_dimensions)
+        else:
+            self.__init__(grid_dimensions)
 
     def add_image(self, path, position):
         adjusted_pos = (210 * position[0] + 6, 210 * position[1] + 6)

@@ -7,6 +7,7 @@ import os
 
 path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
 token = path.read_text()
+image_helper = ImageHelper([5, 5])
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -35,7 +36,7 @@ async def on_message(message):
         return
 
     if message.guild is None:
-        image_helper = ImageHelper([5, 5])
+        image_helper.reset_image()
 
         if (message.content.startswith("!show")):
             image_helper.export("sent_images/map.png")
