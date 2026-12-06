@@ -3,11 +3,12 @@ from image_helper import ImageHelper
 import discord
 import pathlib
 import asyncio
-import os
+import random
 
 path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
 token = path.read_text()
 image_helper = ImageHelper([5, 5])
+nations = []
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -39,9 +40,9 @@ async def on_message(message):
         image_helper.reset_image()
 
         if (message.content.startswith("!show")):
+            image_helper.add_players(nations, True)
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
-            os.remove("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
 
         elif (message.content.startswith("!addImage")):
@@ -71,7 +72,44 @@ async def on_message(message):
             
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
-            os.remove("sent_images/map.png")
+            await message.channel.send("Here is your file:", file=file)
+
+        elif (message.content.startswith("!addNation")):
+            if len(message.attachments) > 1:
+                await message.channel.send("more than one image is prohibited")
+                return
+            
+            attachment = message.attachments[0]
+
+            nation_name = message.content.removeprefix("!addNation ")
+
+            if not attachment.content_type and attachment.content_type.startswith("image/"):
+                await message.channel.send("this is not an image, bro")
+                return
+            
+            chars = r'./\|!:~?'
+
+            if any(c in nation_name for c in chars):
+                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (periods, tildes, question marks, exclamation points, or colons)")
+                return
+            
+            nation_path = f"nation_images/{nation_name}.png"
+            await attachment.save(nation_path)
+
+            failed = True
+            while failed:
+                failed = False
+                nation_position = (random.randint(0, 4), random.randint(0, 4))
+                for nation in nations:
+                    if nation["position"] == nation_position:
+                        failed = True
+                        break
+
+            nations.append({"path": nation_path, "position": nation_position, "name": nation_name, "AP": 0, "range": 1})
+            image_helper.add_players(nations, True)
+
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
 
 
