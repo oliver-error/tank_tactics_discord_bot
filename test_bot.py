@@ -7,8 +7,8 @@ import random
 
 path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
 token = path.read_text()
-image_helper = ImageHelper([5, 5])
-nations = []
+image_helper = ImageHelper([15, 15])
+nations = [] # format is a list of dicts formatted like so: {"path": nation_path, "position": nation_position, "name": nation_name, "AP": 0, "range": 1}
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -21,9 +21,7 @@ class Bot(commands.Bot):
     async def setup_hook(self):
         # This syncs your commands globally across all servers your bot is in
         # Note: Global sync can take up to an hour to propagate through Discord
-        print("Syncing slash commands globally...")
-        
-        print("Sync completed!")
+        pass
 
     async def on_ready(self):
         print(f"Logged in as {self.user} (ID: {self.user.id})")
@@ -86,11 +84,15 @@ async def on_message(message):
             if not attachment.content_type and attachment.content_type.startswith("image/"):
                 await message.channel.send("this is not an image, bro")
                 return
+
+            if (len(nation_name) > 30):
+                await message.channel.send("names over 30 chars aren't allowed")
+                return
             
-            chars = r'./\|!:~?'
+            chars = r'./\|!:~?<>"'
 
             if any(c in nation_name for c in chars):
-                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (periods, tildes, question marks, exclamation points, or colons)")
+                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (., ., ?, !, or :)")
                 return
             
             nation_path = f"nation_images/{nation_name}.png"

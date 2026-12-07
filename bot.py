@@ -1,0 +1,189 @@
+from discord.ext import commands
+from image_helper import ImageHelper
+import discord
+import pathlib
+import asyncio
+import random
+
+path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
+token = path.read_text()
+image_helper = ImageHelper([15, 15])
+host_ID = None
+grid_size = [15, 15]
+nations = [] # format is a list of dicts formatted like so: {"path": nation_path, "user ID": player_id, "position": nation_position, "name": nation_name, "AP": 0, "health": 3, "range": 1}
+
+class Bot(commands.Bot):
+    def __init__(self):
+        intents = discord.Intents.default()
+        intents.message_content = True
+        intents.members = True
+        
+        super().__init__(command_prefix="!", intents=intents)
+
+    async def setup_hook(self):
+        # This syncs your commands globally across all servers your bot is in
+        # Note: Global sync can take up to an hour to propagate through Discord
+        pass
+
+    async def on_ready(self):
+        print(f"Logged in as {self.user} (ID: {self.user.id})")
+        print("------")
+
+bot = Bot()
+
+@bot.event
+async def on_message(message):
+    global image_helper, host_ID, nations, grid_size
+    if message.author == bot.user:
+        return
+
+    if message.guild is None:
+        image_helper.reset_image()
+
+        if (message.content.startswith("!startGame")):
+            if not host_ID == None:
+                await message.channel.send("game has already been started")
+                return
+            
+            host_ID = message.author.id
+
+            raw_coords = message.content.removeprefix("!addImage").strip()
+            grid_size = raw_coords.split(",")
+            if len(grid_size) != 2:
+                image_helper = ImageHelper([15, 15])
+                grid_size = [15, 15]
+            else:
+                image_helper = ImageHelper(grid_size)
+
+            await message.channel.send("game has begun!")
+
+        elif (message.content.startswith("!") and host_ID == None):
+            await message.channel.send("game has not been started yet")
+            return
+
+        elif (message.content.startswith("!show")):
+            image_helper.add_players(nations, True)
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await message.channel.send("Here is your file:", file=file)
+
+        elif (message.content.startswith("!move")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+
+            directions = message.content.removeprefix("!move").strip().split(",")
+            if (len(directions) > nation["AP"]):
+                await message.channel.send("you cannot move this far, you do not have suffcient APs")
+                return
+            
+            nation["AP"] -= len(directions)
+
+            for direction in directions:
+                direction = direction.strip().lower()
+
+                x_offset = 0
+                y_offset = 0
+
+                if direction == "up":
+                    y_offset = -1
+                elif direction == "right":
+                    x_offset = 1
+                elif direction == "left":
+                    x_offset = -1
+                elif direction == "down":
+                    y_offset = 1
+                else:
+                    await message.channel.send(f"Invalid direction: {direction}")
+                    return
+
+                x, y = nation["position"]
+                target = (x + x_offset, y + y_offset)
+
+                # check for board boundaries
+                if not (0 <= target[0] < grid_size[0] and
+                        0 <= target[1] < grid_size[1]):
+                    await message.channel.send("you cannot move outside the board")
+                    return
+
+                # check for occupied positions
+                if any(n["position"] == target for n in nations if n != nation):
+                    await message.channel.send("this position is already occupied")
+                    return
+
+                # update
+                nation["position"] = target
+
+            image_helper.add_players(nations, True)
+            
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await message.channel.send("Here is the updated map:", file=file)
+
+        elif (message.content.startswith("!getInfo")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            sent_message = f"position: {nation["position"]}\nnation name: {nation["name"]}\naction points: {nation["AP"]}\nhealth: {nation["health"]}\nrange: {nation["range"]}"
+            await message.channel.send(sent_message)
+
+        elif (message.content.startswith("!addNation")):
+            if (any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have been already created a nation")
+                return
+            
+            if (len(message.attachments) > 1):
+                await message.channel.send("more than one image is prohibited")
+                return
+            elif (len(message.attachments) == 0):
+                await message.channel.send("add your nation image to your message")
+                return
+            
+            attachment = message.attachments[0]
+
+            nation_name = message.content.removeprefix("!addNation ")
+
+            if (not attachment.content_type and attachment.content_type.startswith("image/")):
+                await message.channel.send("this is not an image, bro")
+                return
+
+            if (any(nation["name"] == nation_name for nation in nations)):
+                await message.channel.send("this nation name is aready taken.")
+                return
+            
+            if (len(nation_name) > 30):
+                await message.channel.send("names over 30 chars aren't allowed")
+                return
+            
+            chars = r'./\|!:~?<>"'
+
+            if (any(c in nation_name for c in chars)):
+                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (., ?, !, or :)")
+                return
+            
+            nation_path = f"nation_images/{nation_name}.png"
+            await attachment.save(nation_path)
+
+            failed = True
+            while failed:
+                failed = False
+                nation_position = (random.randint(0, grid_size[0] - 1), random.randint(0, grid_size[1] - 1))
+                for nation in nations:
+                    if nation["position"] == nation_position:
+                        failed = True
+                        break
+
+            nations.append({"path": nation_path, "position": nation_position, "user ID": message.author.id, "name": nation_name, "AP": 0, "health": 3, "range": 1})
+            image_helper.add_players(nations, True)
+
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await message.channel.send("Here is your file:", file=file)
+
+
+
+bot.run(token)
