@@ -11,6 +11,8 @@ import random
 path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
 token = path.read_text()
 image_helper = ImageHelper([15, 15])
+channel_id = 0
+kill_count = 0
 host_ID = None
 grid_size = [15, 15]
 nations = [] # format is a list of dicts formatted like so: {"path": nation_path, "user ID": player_id, "position": nation_position, "name": nation_name, "AP": 0, "health": 3, "range": 1}
@@ -20,6 +22,8 @@ class Bot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         intents.members = True
+
+        self.client = discord.Client(intents=intents)
         
         super().__init__(command_prefix="!", intents=intents)
 
@@ -43,11 +47,25 @@ bot = Bot()
     tzinfo=ZoneInfo("America/Los_Angeles") # change to your timezone if applicable
 ))
 async def daily_ap_grant():
+    global channel_id
 
     for nation in nations:
         nation["AP"] += 1
 
     print(f"Daily AP granted to {len(nations)} nations!")
+
+    if (channel_id != 0):
+        image_helper.add_players(nations, True)
+        
+        image_helper.export("sent_images/map.png")
+        file = discord.File("sent_images/map.png")
+
+        channel = bot.client.get_channel(channel_id)
+        await channel.send(f"Here is the map after today's events!", file=file)
+        if (not kill_count == 0):
+            await channel.send(f"{kill_count} nations fell today.")
+
+        kill_count = 0
 
 
 @daily_ap_grant.before_loop
@@ -56,7 +74,7 @@ async def before_daily_ap_grant():
 
 @bot.event
 async def on_message(message):
-    global image_helper, host_ID, nations, grid_size
+    global image_helper, host_ID, nations, grid_size, channel_id
     if message.author == bot.user:
         return
 
@@ -64,15 +82,29 @@ async def on_message(message):
         image_helper.reset_image()
 
         # helper actions
-        if (message.content.startswith("!startGame")):
+        if (message.content.startswith("!help")):
+            send_str = "commmands:\n!startGame - starts the game, call with !startGame announcment channel id, grid x, grid y (all optional)\n"
+            send_str += "!join - adds yourself to the game (nation image must be added as an attachment), call with !join nation name (nation name and nation image required)\n"
+            send_str += "!showRange - highlights your range (requires you to be in the game), call with !showRange\n"
+            send_str += "!show - shows the current map (the game to be started), call with !show\n"
+            send_str += "!getInfo - gets all info from your nation (requires you to be in the game), call with !getInfo\n"
+            send_str += "!move - moves to a tile adjacent to your current position (1 AP) (requires you to be in the game), call with !move direction, direction [directon must be up down left or right, you can add as many or few directions seprated by commas]\n"
+            send_str += "!giveAP - gives one AP to specified position within range (1 AP) (requires you to be in the game), call with !giveAP position [position must be x, y]\n"
+            send_str += "!attack - damages one nation within range (1 AP) (requires you to be in the game), call with !attack position [position must be x, y]\n"
+            send_str += "!extendRange - extends your range by 1 (2 AP) (requires you to be in the game), call with !extendRange\n"
+            await message.channel.send(send_str)
+        elif (message.content.startswith("!startGame")):
             if not host_ID == None:
                 await message.channel.send("game has already been started")
                 return
             
             host_ID = message.author.id
 
-            raw_coords = message.content.removeprefix("!addImage").strip()
-            grid_size = raw_coords.split(",")
+            payload = message.content.removeprefix("!startGame ").strip()
+            parts = [item.strip() for item in payload.split(",")]
+
+            channel_id = int(parts[0])
+            grid_size = [int(parts[1]), int(parts[2])] 
             if len(grid_size) != 2:
                 image_helper = ImageHelper([15, 15])
                 grid_size = [15, 15]
@@ -85,7 +117,7 @@ async def on_message(message):
             await message.channel.send("game has not been started yet")
             return
 
-        elif (message.content.startswith("!addNation")):
+        elif (message.content.startswith("!join")):
             if (any(nation["user ID"] == message.author.id for nation in nations)):
                 await message.channel.send("you have been already created a nation")
                 return
@@ -93,13 +125,14 @@ async def on_message(message):
             if (len(message.attachments) > 1):
                 await message.channel.send("more than one image is prohibited")
                 return
+            
             elif (len(message.attachments) == 0):
                 await message.channel.send("add your nation image to your message")
                 return
             
             attachment = message.attachments[0]
 
-            nation_name = message.content.removeprefix("!addNation ")
+            nation_name = message.content.removeprefix("!join ")
 
             if (not attachment.content_type and attachment.content_type.startswith("image/")):
                 await message.channel.send("this is not an image, bro")
@@ -297,7 +330,16 @@ async def on_message(message):
             nation["AP"] -= 1
             target_nation["health"] -= 1
 
-            await message.channel.send(f"you attacked nation {target_nation["name"]}!")
+            if (target_nation["health"] == 0):
+                await message.channel.send(f"you destroyed nation {target_nation["name"]}!")
+                user = await bot.fetch_user(target_nation["user ID"])
+                await user.send(f"your nation, {target_nation["name"]} was destroyed by nation {nation["name"]}")
+                nations.remove(target_nation)
+                kill_count += 1
+            else:
+                await message.channel.send(f"you attacked nation {target_nation["name"]}!")
+                user = await bot.fetch_user(target_nation["user ID"])
+                await user.send(f"your nation, {target_nation["name"]} was attacked by nation {nation["name"]}")
 
         elif(message.content.startswith("!extendRange")):
             if (not any(nation["user ID"] == message.author.id for nation in nations)):
@@ -314,18 +356,6 @@ async def on_message(message):
             nation["range"] += 1
 
             await message.channel.send("you extended your range!")
-
-
-        elif(message.content.startswith("!give")):
-            if (not any(nation["user ID"] == message.author.id for nation in nations)):
-                await message.channel.send("you have not created a nation, run !addNation")
-                return
-
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
-
-            amount = int(message.content.removeprefix("!give "))
-
-            nation["AP"] += amount
 
 
 
