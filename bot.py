@@ -40,6 +40,7 @@ async def on_message(message):
     if message.guild is None:
         image_helper.reset_image()
 
+        # helper actions
         if (message.content.startswith("!startGame")):
             if not host_ID == None:
                 await message.channel.send("game has already been started")
@@ -61,18 +62,100 @@ async def on_message(message):
             await message.channel.send("game has not been started yet")
             return
 
+        elif (message.content.startswith("!addNation")):
+            if (any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have been already created a nation")
+                return
+            
+            if (len(message.attachments) > 1):
+                await message.channel.send("more than one image is prohibited")
+                return
+            elif (len(message.attachments) == 0):
+                await message.channel.send("add your nation image to your message")
+                return
+            
+            attachment = message.attachments[0]
+
+            nation_name = message.content.removeprefix("!addNation ")
+
+            if (not attachment.content_type and attachment.content_type.startswith("image/")):
+                await message.channel.send("this is not an image, bro")
+                return
+
+            if (any(nation["name"] == nation_name for nation in nations)):
+                await message.channel.send("this nation name is aready taken.")
+                return
+            
+            if (len(nation_name) > 30):
+                await message.channel.send("names over 30 chars aren't allowed")
+                return
+            
+            chars = r'./\|!:~?<>"'
+
+            if (any(c in nation_name for c in chars)):
+                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (., ?, !, or :)")
+                return
+            
+            nation_path = f"nation_images/{nation_name}.png"
+            await attachment.save(nation_path)
+
+            failed = True
+            while failed:
+                failed = False
+                nation_position = (random.randint(0, grid_size[0] - 1), random.randint(0, grid_size[1] - 1))
+                for nation in nations:
+                    if nation["position"] == nation_position:
+                        failed = True
+                        break
+
+            nations.append({"path": nation_path, "position": nation_position, "user ID": message.author.id, "name": nation_name, "AP": 0, "health": 3, "range": 3})
+            image_helper.add_players(nations, True)
+
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await message.channel.send("Here is your file:", file=file)
+
+        elif (message.content.startswith("!showRange")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            image_helper.color_radius(nation["position"], nation["range"])
+            image_helper.add_players(nations, True)
+
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await message.channel.send("Here is the updated map:", file=file)
+
+        elif (message.content.startswith("!getInfo")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            sent_message = f"position: {nation["position"]}\nnation name: {nation["name"]}\naction points: {nation["AP"]}\nhealth: {nation["health"]}\nrange: {nation["range"]}"
+            await message.channel.send(sent_message)
+
         elif (message.content.startswith("!show")):
             image_helper.add_players(nations, True)
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
 
+
+
+        # actions
         elif (message.content.startswith("!move")):
             if (not any(nation["user ID"] == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
             nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+
+            if nation["AP"] < 1:
+                await message.channel.send("you do not have enough APs for this")
+                return
 
             directions = message.content.removeprefix("!move").strip().split(",")
             if (len(directions) > nation["AP"]):
@@ -122,67 +205,88 @@ async def on_message(message):
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is the updated map:", file=file)
 
-        elif (message.content.startswith("!getInfo")):
+        elif(message.content.startswith("!giveAP")):
             if (not any(nation["user ID"] == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
             nation = next((n for n in nations if n["user ID"] == message.author.id), None)
-            sent_message = f"position: {nation["position"]}\nnation name: {nation["name"]}\naction points: {nation["AP"]}\nhealth: {nation["health"]}\nrange: {nation["range"]}"
-            await message.channel.send(sent_message)
 
-        elif (message.content.startswith("!addNation")):
-            if (any(nation["user ID"] == message.author.id for nation in nations)):
-                await message.channel.send("you have been already created a nation")
+            if nation["AP"] < 1:
+                await message.channel.send("you do not have enough APs for this")
+                return
+
+            data = message.content.removeprefix("!giveAP").strip()
+            target = data.split(",")
+            target = (int(target[0]), int(target[1]))
+
+            if len(target) != 2:
+                await message.channel.send("this is a 2d grid, give cords in the format (0, 5)")
+                return
+
+            if not target in image_helper.get_points_radius(nation["position"], nation["range"]):
+                await message.channel.send("this target is not in range")
                 return
             
-            if (len(message.attachments) > 1):
-                await message.channel.send("more than one image is prohibited")
+            if not any(n["position"] == target for n in nations if n != nation):
+                await message.channel.send("this space does not have a player")
                 return
-            elif (len(message.attachments) == 0):
-                await message.channel.send("add your nation image to your message")
+
+            target_nation = next((n for n in nations if n["position"] == target), None)
+
+            nation["AP"] -= 1
+
+            target_nation["AP"] += 1
+
+            await message.channel.send(f"you gave nation {target_nation["name"]} 1 AP!")
+
+        elif(message.content.startswith("!attack")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+
+            if nation["AP"] < 1:
+                await message.channel.send("you do not have enough APs for this")
+                return
+
+            data = message.content.removeprefix("!attack").strip()
+            target = data.split(",")
+            target = (int(target[0]), int(target[1]))
+
+            if len(target) != 2:
+                await message.channel.send("this is a 2d grid, give cords in the format (0, 5)")
+                return
+
+            if not target in image_helper.get_points_radius(nation["position"], nation["range"]):
+                print(image_helper.get_points_radius(nation["position"], nation["range"]))
+                print(target)
+                await message.channel.send("this target is not in range")
                 return
             
-            attachment = message.attachments[0]
-
-            nation_name = message.content.removeprefix("!addNation ")
-
-            if (not attachment.content_type and attachment.content_type.startswith("image/")):
-                await message.channel.send("this is not an image, bro")
+            if not any(n["position"] == target for n in nations if n != nation):
+                await message.channel.send("this space does not have a player")
                 return
 
-            if (any(nation["name"] == nation_name for nation in nations)):
-                await message.channel.send("this nation name is aready taken.")
+            target_nation = next((n for n in nations if n["position"] == target), None)
+
+            nation["AP"] -= 1
+
+            target_nation["health"] -= 1
+
+            await message.channel.send(f"you attacked nation {target_nation["name"]}!")
+
+        elif(message.content.startswith("!give")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
                 return
-            
-            if (len(nation_name) > 30):
-                await message.channel.send("names over 30 chars aren't allowed")
-                return
-            
-            chars = r'./\|!:~?<>"'
 
-            if (any(c in nation_name for c in chars)):
-                await message.channel.send("your nation name includes formatting charecters, you either are trying to brick my PC or are using punctuation (., ?, !, or :)")
-                return
-            
-            nation_path = f"nation_images/{nation_name}.png"
-            await attachment.save(nation_path)
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
 
-            failed = True
-            while failed:
-                failed = False
-                nation_position = (random.randint(0, grid_size[0] - 1), random.randint(0, grid_size[1] - 1))
-                for nation in nations:
-                    if nation["position"] == nation_position:
-                        failed = True
-                        break
+            amount = int(message.content.removeprefix("!give "))
 
-            nations.append({"path": nation_path, "position": nation_position, "user ID": message.author.id, "name": nation_name, "AP": 0, "health": 3, "range": 1})
-            image_helper.add_players(nations, True)
-
-            image_helper.export("sent_images/map.png")
-            file = discord.File("sent_images/map.png")
-            await message.channel.send("Here is your file:", file=file)
+            nation["AP"] += amount
 
 
 

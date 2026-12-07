@@ -13,6 +13,11 @@ class ImageHelper:
                            fill=(0, 0, 0), 
                            width=10
                            )
+            font = ImageFont.truetype("arial.ttf", 35)
+            if (y - 1 == 0):
+                self.draw.text((x_value - 200, 0), str(y - 1), fill=(0, 0, 0), font=font)
+            else:
+                self.draw.text((x_value - 200, 0), str(y - 1), fill=(0, 0, 0), font=font)
 
         for x in range(1, grid_dimensions[0] + 1):
             y_value = x * 210
@@ -20,12 +25,15 @@ class ImageHelper:
                            fill=(0, 0, 0), 
                            width=10
                            )
+            font = ImageFont.truetype("arial.ttf", 35)
+            if (not (x - 1 == 0)):
+                self.draw.text((0, y_value - 200), str(x - 1), fill=(0, 0, 0), font=font)
 
     def reset_image(self, grid_dimensions = None):
         if (grid_dimensions == None):
             self.__init__(self.grid_dimensions)
         else:
-            self.__init__(grid_dimensions)
+            self.__init__(grid_dimensions)          
 
     def add_image(self, path, position):
         adjusted_pos = self.get_position(position)
@@ -46,13 +54,31 @@ class ImageHelper:
     def color_square(self, position, color):
         self.draw.rectangle(self.get_position(position), fill=color)
 
+    def get_points_radius(self, center, radius):
+        cx, cy = center
+        r_squared = radius ** 2
+
+        # Find every grid cell within the radius
+        return [
+            (x, y)
+            for x in range(self.grid_dimensions[0])
+            for y in range(self.grid_dimensions[1])
+            if (x - cx) ** 2 + (y - cy) ** 2 <= r_squared
+        ]
+
+    def color_radius(self, center, radius):
+        points = self.get_points_radius(center, radius)
+
+        for point in points:
+            self.color_square(point, (255, 208, 0))
+
     def add_players(self, nations, show_names=False):
         if (show_names):
             for nation in nations:
                 self.add_image(nation["path"], nation["position"])
                 position = self.get_position(nation["position"])
-                text_pos = (position[0][0], position[1][1] - 30)
-                font = ImageFont.truetype("arial.ttf", 30)
+                text_pos = (position[0][0], position[1][1] - 45)
+                font = ImageFont.truetype("arial.ttf", 45)
                 self.draw.text(text_pos, nation["name"], fill=(0, 0, 0), font=font)
         else:
             for nation in nations:
@@ -60,6 +86,3 @@ class ImageHelper:
 
     def export(self, path):
         self.image.save(path)
-
-    def add_text(self):
-        self.draw.text((145, 70), "Hello, Python!", fill="white")
