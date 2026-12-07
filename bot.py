@@ -1,4 +1,7 @@
-from discord.ext import commands
+from discord.ext import commands, tasks
+
+from datetime import time as datetime_time
+from zoneinfo import ZoneInfo
 from image_helper import ImageHelper
 import discord
 import pathlib
@@ -26,10 +29,30 @@ class Bot(commands.Bot):
         pass
 
     async def on_ready(self):
+        if not daily_ap_grant.is_running():
+            daily_ap_grant.start()
         print(f"Logged in as {self.user} (ID: {self.user.id})")
         print("------")
 
 bot = Bot()
+
+# Daily AP regeneration at 22:00 Pacific time
+@tasks.loop(time=datetime_time(
+    hour=22,
+    minute=0,
+    tzinfo=ZoneInfo("America/Los_Angeles") # change to your timezone if applicable
+))
+async def daily_ap_grant():
+
+    for nation in nations:
+        nation["AP"] += 1
+
+    print(f"Daily AP granted to {len(nations)} nations!")
+
+
+@daily_ap_grant.before_loop
+async def before_daily_ap_grant():
+    await bot.wait_until_ready()
 
 @bot.event
 async def on_message(message):
@@ -272,10 +295,26 @@ async def on_message(message):
             target_nation = next((n for n in nations if n["position"] == target), None)
 
             nation["AP"] -= 1
-
             target_nation["health"] -= 1
 
             await message.channel.send(f"you attacked nation {target_nation["name"]}!")
+
+        elif(message.content.startswith("!extendRange")):
+            if (not any(nation["user ID"] == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+
+            if nation["AP"] < 2:
+                await message.channel.send("you do not have enough APs for this")
+                return
+
+            nation["AP"] -= 2
+            nation["range"] += 1
+
+            await message.channel.send("you extended your range!")
+
 
         elif(message.content.startswith("!give")):
             if (not any(nation["user ID"] == message.author.id for nation in nations)):
