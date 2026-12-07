@@ -14,6 +14,7 @@ image_helper = ImageHelper([15, 15])
 channel_id = 0
 kill_count = 0
 host_ID = None
+join_period = False
 grid_size = [15, 15]
 nations = [] # format is a list of dicts formatted like so: {"path": nation_path, "user ID": player_id, "position": nation_position, "name": nation_name, "AP": 0, "health": 3, "range": 1}
 
@@ -22,8 +23,6 @@ class Bot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         intents.members = True
-
-        self.client = discord.Client(intents=intents)
         
         super().__init__(command_prefix="!", intents=intents)
 
@@ -40,14 +39,17 @@ class Bot(commands.Bot):
 
 bot = Bot()
 
-# Daily AP regeneration at 22:00 Pacific time
+# Daily AP regeneration at 17:00 Pacific time
 @tasks.loop(time=datetime_time(
-    hour=22,
+    hour=17,
     minute=0,
     tzinfo=ZoneInfo("America/Los_Angeles") # change to your timezone if applicable
 ))
 async def daily_ap_grant():
-    global channel_id
+    global channel_id, join_period
+    if (join_period):
+        print(f"join period is still running, {len(nations)} nations have joined!")
+        return
 
     for nation in nations:
         nation["AP"] += 1
@@ -60,10 +62,11 @@ async def daily_ap_grant():
         image_helper.export("sent_images/map.png")
         file = discord.File("sent_images/map.png")
 
-        channel = bot.client.get_channel(channel_id)
-        await channel.send(f"Here is the map after today's events!", file=file)
+        channel = bot.get_channel(channel_id)
+        await channel.send(f"Here is the map after today's events! @everyone", file=file)
         if (not kill_count == 0):
             await channel.send(f"{kill_count} nations fell today.")
+        await channel.send(f"Daily AP granted to all {len(nations)} nations!")
 
         kill_count = 0
 
@@ -74,7 +77,7 @@ async def before_daily_ap_grant():
 
 @bot.event
 async def on_message(message):
-    global image_helper, host_ID, nations, grid_size, channel_id
+    global image_helper, host_ID, nations, grid_size, channel_id, join_period
     if message.author == bot.user:
         return
 
@@ -83,8 +86,9 @@ async def on_message(message):
 
         # helper actions
         if (message.content.startswith("!help")):
-            send_str = "commmands:\n!startGame - starts the game, call with !startGame announcment channel id, grid x, grid y (all optional)\n"
+            send_str = "commmands:\n!startGame - starts the game, call with !startGame announcment channel id, grid x, grid y (all but channel ID optional)\n"
             send_str += "!join - adds yourself to the game (nation image must be added as an attachment), call with !join nation name (nation name and nation image required)\n"
+            send_str += "!endJoinPer - stops pepole from joining and starts the auto AP gain (game must be started), call with !endJoinPer (you must be host)\n"
             send_str += "!showRange - highlights your range (requires you to be in the game), call with !showRange\n"
             send_str += "!show - shows the current map (the game to be started), call with !show\n"
             send_str += "!getInfo - gets all info from your nation (requires you to be in the game), call with !getInfo\n"
@@ -93,6 +97,7 @@ async def on_message(message):
             send_str += "!attack - damages one nation within range (1 AP) (requires you to be in the game), call with !attack position [position must be x, y]\n"
             send_str += "!extendRange - extends your range by 1 (2 AP) (requires you to be in the game), call with !extendRange\n"
             await message.channel.send(send_str)
+
         elif (message.content.startswith("!startGame")):
             if not host_ID == None:
                 await message.channel.send("game has already been started")
@@ -104,7 +109,9 @@ async def on_message(message):
             parts = [item.strip() for item in payload.split(",")]
 
             channel_id = int(parts[0])
-            grid_size = [int(parts[1]), int(parts[2])] 
+            if len(parts) == 3:
+                grid_size = [int(parts[1]), int(parts[2])] 
+            
             if len(grid_size) != 2:
                 image_helper = ImageHelper([15, 15])
                 grid_size = [15, 15]
@@ -113,11 +120,32 @@ async def on_message(message):
 
             await message.channel.send("game has begun!")
 
+            if channel_id != 0:
+                image_helper.export("sent_images/map.png")
+                file = discord.File("sent_images/map.png")
+                channel = bot.get_channel(channel_id)
+                await channel.send("the game has begun!", file=file)
+                await channel.send("DM me !help to learn about all commands")
+                join_period = True
+
         elif (message.content.startswith("!") and host_ID == None):
             await message.channel.send("game has not been started yet")
             return
 
+        elif (message.content.startswith("!endJoinPer")):
+            if host_ID != message.author.id:
+                await message.channel.send("you are not the host of the game")
+                return
+            
+            join_period = False
+            channel = bot.get_channel(channel_id)
+            await channel.send("the period to join the game has finished, the game begins!")
+
         elif (message.content.startswith("!join")):
+            if not join_period:
+                await message.channel.send("the period to join has passed")
+                return
+        
             if (any(nation["user ID"] == message.author.id for nation in nations)):
                 await message.channel.send("you have been already created a nation")
                 return
