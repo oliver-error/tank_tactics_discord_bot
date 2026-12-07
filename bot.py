@@ -86,16 +86,7 @@ async def on_message(message):
 
         # helper actions
         if (message.content.startswith("!help")):
-            send_str = "commmands:\n!startGame - starts the game, call with !startGame announcment channel id, grid x, grid y (all but channel ID optional)\n"
-            send_str += "!join - adds yourself to the game (nation image must be added as an attachment), call with !join nation name (nation name and nation image required)\n"
-            send_str += "!endJoinPer - stops pepole from joining and starts the auto AP gain (game must be started), call with !endJoinPer (you must be host)\n"
-            send_str += "!showRange - highlights your range (requires you to be in the game), call with !showRange\n"
-            send_str += "!show - shows the current map (the game to be started), call with !show\n"
-            send_str += "!getInfo - gets all info from your nation (requires you to be in the game), call with !getInfo\n"
-            send_str += "!move - moves to a tile adjacent to your current position (1 AP) (requires you to be in the game), call with !move direction, direction [directon must be up down left or right, you can add as many or few directions seprated by commas]\n"
-            send_str += "!giveAP - gives one AP to specified position within range (1 AP) (requires you to be in the game), call with !giveAP position [position must be x, y]\n"
-            send_str += "!attack - damages one nation within range (1 AP) (requires you to be in the game), call with !attack position [position must be x, y]\n"
-            send_str += "!extendRange - extends your range by 1 (2 AP) (requires you to be in the game), call with !extendRange\n"
+            send_str = pathlib.Path("legend.txt").read_text()
             await message.channel.send(send_str)
 
         elif (message.content.startswith("!startGame")):
@@ -139,7 +130,12 @@ async def on_message(message):
             
             join_period = False
             channel = bot.get_channel(channel_id)
-            await channel.send("the period to join the game has finished, the game begins!")
+            await channel.send("The period to join the game has finished, the game begins!")
+            image_helper.add_players(nations, True)
+            
+            image_helper.export("sent_images/map.png")
+            file = discord.File("sent_images/map.png")
+            await channel.send("Here is the currrent map:", file=file)
 
         elif (message.content.startswith("!join")):
             if not join_period:
@@ -198,6 +194,7 @@ async def on_message(message):
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
+            print(f"nation {nation_name} joined! there are now {len(nations)} nations.")
 
         elif (message.content.startswith("!showRange")):
             if (not any(nation["user ID"] == message.author.id for nation in nations)):
