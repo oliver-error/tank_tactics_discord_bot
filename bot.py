@@ -47,6 +47,7 @@ bot = Bot()
 ))
 async def daily_ap_grant():
     global channel_id, join_period
+    
     if (join_period):
         print(f"join period is still running, {len(nations)} nations have joined!")
         return
