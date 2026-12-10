@@ -21,7 +21,8 @@ kill_count = 0
 host_ID = None
 join_period = False
 grid_size = [15, 15]
-nations = json.loads(nation_data_path.read_text())
+raw_nations = json.loads(nation_data_path.read_text())
+nations = [Nation(**n) for n in raw_nations]
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -99,8 +100,6 @@ async def on_message(message):
             if not host_ID == None:
                 await message.channel.send("game has already been started")
                 return
-            
-            host_ID = message.author.id
 
             payload = message.content.removeprefix("!startGame ").strip()
             parts = [item.strip() for item in payload.split(",")]
@@ -115,6 +114,12 @@ async def on_message(message):
             else:
                 image_helper = ImageHelper(grid_size)
 
+            if len(nations) != 0:
+                await message.channel.send("resumed session!")
+                host_ID = message.author.id
+                join_period = True
+                return
+
             await message.channel.send("game has begun!")
 
             if channel_id != 0:
@@ -124,6 +129,8 @@ async def on_message(message):
                 await channel.send("the game has begun!", file=file)
                 await channel.send("DM me !help to learn about all commands")
                 join_period = True
+
+            host_ID = message.author.id
 
         elif (message.content.startswith("!") and host_ID == None):
             await message.channel.send("game has not been started yet")
@@ -198,7 +205,7 @@ async def on_message(message):
             await attachment.save(nation_path)
             try:
                 with Image.open(nation_path) as img:
-                    img.resize(200, 200)
+                    img = img.resize((200, 200))
                     img.save(f"{nation_path}.png")
             except:
                 await message.channel.send("no clue how you got past basic detection but this is not an image")
@@ -220,7 +227,7 @@ async def on_message(message):
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
             print(f"nation {nation_name} joined! there are now {len(nations)} nations.")
-            nation_data_path.write_text(json.dumps(nations))
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
             
 
         elif (message.content.startswith("!showRange")):
@@ -228,7 +235,7 @@ async def on_message(message):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
             image_helper.color_radius(nation.position, nation.range)
             image_helper.add_players(nations, True)
 
@@ -241,7 +248,7 @@ async def on_message(message):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
             sent_message = f"position: {nation.position}\nnation name: {nation.name}\naction points: {nation.AP}\nhealth: {nation.health}\nrange: {nation.range}"
             await message.channel.send(sent_message)
 
@@ -259,7 +266,7 @@ async def on_message(message):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
 
             if nation.AP < 1:
                 await message.channel.send("you do not have enough APs for this")
@@ -300,7 +307,7 @@ async def on_message(message):
                     return
 
                 # check for occupied positions
-                if any(n["position"] == target for n in nations if n != nation):
+                if any(n.position == target for n in nations if n != nation):
                     await message.channel.send("this position is already occupied")
                     return
 
@@ -312,14 +319,14 @@ async def on_message(message):
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is the updated map:", file=file)
-            nation_data_path.write_text(json.dumps(nations))
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
         elif(message.content.startswith("!giveAP")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
 
             if nation.AP < 1:
                 await message.channel.send("you do not have enough APs for this")
@@ -337,25 +344,25 @@ async def on_message(message):
                 await message.channel.send("this target is not in range")
                 return
             
-            if not any(n["position"] == target for n in nations if n != nation):
+            if not any(n.position == target for n in nations if n != nation):
                 await message.channel.send("this space does not have a player")
                 return
 
-            target_nation = next((n for n in nations if n["position"] == target), None)
+            target_nation = next((n for n in nations if n.position == target), None)
 
             nation.AP -= 1
 
             target_nation.AP += 1
 
             await message.channel.send(f"you gave nation {target_nation.name} 1 AP!")
-            nation_data_path.write_text(json.dumps(nations))
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
         elif(message.content.startswith("!attack")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
 
             if nation.AP < 1:
                 await message.channel.send("you do not have enough APs for this")
@@ -375,11 +382,11 @@ async def on_message(message):
                 await message.channel.send("this target is not in range")
                 return
             
-            if not any(n["position"] == target for n in nations if n != nation):
+            if not any(n.position == target for n in nations if n != nation):
                 await message.channel.send("this space does not have a player")
                 return
 
-            target_nation = next((n for n in nations if n["position"] == target), None)
+            target_nation = next((n for n in nations if n.position == target), None)
 
             nation.AP -= 1
             target_nation.health -= 1
@@ -394,14 +401,14 @@ async def on_message(message):
                 await message.channel.send(f"you attacked nation {target_nation.name}!")
                 user = await bot.fetch_user(target_nation.ID)
                 await user.send(f"your nation, {target_nation.name} was attacked by nation {nation.name}")
-            nation_data_path.write_text(json.dumps(nations))
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
         elif(message.content.startswith("!extendRange")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation = next((n for n in nations if n["user ID"] == message.author.id), None)
+            nation = next((n for n in nations if n.ID == message.author.id), None)
 
             if nation.AP < 2:
                 await message.channel.send("you do not have enough APs for this")
@@ -411,7 +418,7 @@ async def on_message(message):
             nation.range += 1
 
             await message.channel.send("you extended your range!")
-            nation_data_path.write_text(json.dumps(nations))
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
 
 
