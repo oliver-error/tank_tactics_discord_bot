@@ -85,6 +85,8 @@ async def before_daily_ap_grant():
 @bot.event
 async def on_message(message):
     global image_helper, host_ID, nations, grid_size, channel_id, join_period, nation_data_path
+
+    command = message.content.lower()
     if message.author == bot.user:
         return
 
@@ -92,11 +94,11 @@ async def on_message(message):
         image_helper.reset_image()
 
         # helper actions
-        if (message.content.startswith("!help")):
+        if (command.startswith("!help")):
             send_str = pathlib.Path("legend.txt").read_text()
             await message.channel.send(send_str)
 
-        elif (message.content.startswith("!startGame")):
+        elif (command.startswith("!startgame")):
             if not host_ID == None:
                 await message.channel.send("game has already been started")
                 return
@@ -132,11 +134,11 @@ async def on_message(message):
 
             host_ID = message.author.id
 
-        elif (message.content.startswith("!") and host_ID == None):
+        elif (command.startswith("!") and host_ID == None):
             await message.channel.send("game has not been started yet")
             return
 
-        elif (message.content.startswith("!endJoinPer")):
+        elif (command.startswith("!endjoinper")):
             if host_ID != message.author.id:
                 await message.channel.send("you are not the host of the game")
                 return
@@ -150,7 +152,7 @@ async def on_message(message):
             file = discord.File("sent_images/map.png")
             await channel.send("Here is the currrent map:", file=file)
 
-        elif (message.content.startswith("!endGame")):
+        elif (command.startswith("!endgame")):
             if host_ID != message.author.id:
                 await message.channel.send("you are not the host of the game")
                 return
@@ -162,7 +164,7 @@ async def on_message(message):
             else:
                 await channel.send(f"the game has ended. the winners are {str(winners)[1:-1]}!")
 
-        elif (message.content.startswith("!join")):
+        elif (command.startswith("!join")):
             if not join_period:
                 await message.channel.send("the period to join has passed")
                 return
@@ -228,9 +230,32 @@ async def on_message(message):
             await message.channel.send("Here is your file:", file=file)
             print(f"nation {nation_name} joined! there are now {len(nations)} nations.")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
-            
 
-        elif (message.content.startswith("!showRange")):
+        elif (command.startswith("!changename")):
+            if (not any(nation.ID == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            nation_name = message.content.removeprefix("!changeName ")
+
+            if (any(nation.name == nation_name for nation in nations)):
+                await message.channel.send("this nation name is aready taken.")
+                return
+                        
+            if (len(nation_name) > 30):
+                await message.channel.send("names over 30 chars aren't allowed")
+                return
+
+            nation = next((n for n in nations if n.ID == message.author.id), None)
+
+            nation.name = nation_name
+
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+
+        elif (command.startswith("!rules")):
+            await message.channel.send("rules: https://docs.google.com/presentation/d/1PGgPkk_rpWyN8VMRFu5Jn6UKue31fjpixosyH84MsTE/edit?usp=sharing")
+            
+        elif (command.startswith("!showrange")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -243,7 +268,7 @@ async def on_message(message):
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is the updated map:", file=file)
 
-        elif (message.content.startswith("!getInfo")):
+        elif (command.startswith("!getinfo")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -252,7 +277,7 @@ async def on_message(message):
             sent_message = f"position: {nation.position}\nnation name: {nation.name}\naction points: {nation.AP}\nhealth: {nation.health}\nrange: {nation.range}"
             await message.channel.send(sent_message)
 
-        elif (message.content.startswith("!show")):
+        elif (command.startswith("!show")):
             image_helper.add_players(nations, True)
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
@@ -261,7 +286,7 @@ async def on_message(message):
 
 
         # actions
-        elif (message.content.startswith("!move")):
+        elif (command.startswith("!move")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -321,7 +346,7 @@ async def on_message(message):
             await message.channel.send("Here is the updated map:", file=file)
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
-        elif(message.content.startswith("!giveAP")):
+        elif(command.startswith("!giveap")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -357,7 +382,7 @@ async def on_message(message):
             await message.channel.send(f"you gave nation {target_nation.name} 1 AP!")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
-        elif(message.content.startswith("!attack")):
+        elif(command.startswith("!attack")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -403,7 +428,7 @@ async def on_message(message):
                 await user.send(f"your nation, {target_nation.name} was attacked by nation {nation.name}")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
-        elif(message.content.startswith("!extendRange")):
+        elif(command.startswith("!extendrange")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
@@ -419,6 +444,9 @@ async def on_message(message):
 
             await message.channel.send("you extended your range!")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+
+        else:
+            await message.channel.send("this is not a recognized command, check your spelling or run !help for commands")
 
 
 
