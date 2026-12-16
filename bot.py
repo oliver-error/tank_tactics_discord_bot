@@ -4,6 +4,7 @@ from datetime import time as datetime_time
 from zoneinfo import ZoneInfo
 from image_helper import ImageHelper
 from nation import Nation
+from game import Game
 from PIL import Image
 import discord
 import pathlib
@@ -14,15 +15,17 @@ import uuid
 
 path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
 token = path.read_text()
+
 nation_data_path = pathlib.Path("nation_data.json")
-image_helper = ImageHelper([15, 15])
-channel_id = 0
-kill_count = 0
-host_ID = None
-join_period = False
-grid_size = [15, 15]
+game_data_path = pathlib.Path("game_data.json")
+
+raw_data = json.loads(game_data_path.read_text())
+game_data = [Game(**n) for n in raw_data]
+
 raw_nations = json.loads(nation_data_path.read_text())
 nations = [Nation(**n) for n in raw_nations]
+
+image_helper = ImageHelper(game_data.grid_size)
 
 class Bot(commands.Bot):
     def __init__(self):
@@ -52,9 +55,9 @@ bot = Bot()
     tzinfo=ZoneInfo("America/Los_Angeles") # change to your timezone if applicable
 ))
 async def daily_ap_grant():
-    global channel_id, join_period, kill_count
+    global game_data
     
-    if (join_period):
+    if (game_data.join_period):
         print(f"join period is still running, {len(nations)} nations have joined!")
         return
 
@@ -63,19 +66,19 @@ async def daily_ap_grant():
 
     print(f"Daily AP granted to {len(nations)} nations!")
 
-    if (channel_id != 0):
+    if (game_data.channel_id != 0):
         image_helper.add_players(nations, True)
         
         image_helper.export("sent_images/map.png")
         file = discord.File("sent_images/map.png")
 
-        channel = bot.get_channel(channel_id)
+        channel = bot.get_channel(game_data.channel_id)
         await channel.send(f"Here is the map after today's events! @everyone", file=file)
-        if (not kill_count == 0):
-            await channel.send(f"{kill_count} nations fell today.")
+        if (not game_data.kill_count == 0):
+            await channel.send(f"{game_data.kill_count} nations fell today.")
         await channel.send(f"Daily AP granted to all {len(nations)} nations!")
 
-        kill_count = 0
+        game_data.kill_count = 0
 
 
 @daily_ap_grant.before_loop
@@ -84,7 +87,7 @@ async def before_daily_ap_grant():
 
 @bot.event
 async def on_message(message):
-    global image_helper, host_ID, nations, grid_size, channel_id, join_period, nation_data_path
+    global image_helper, game_data, nations, nation_data_path
 
     command = message.content.lower()
     if message.author == bot.user:
@@ -99,52 +102,54 @@ async def on_message(message):
             await message.channel.send(send_str)
 
         elif (command.startswith("!startgame")):
-            if not host_ID == None:
+            if not game_data.host_ID == None:
                 await message.channel.send("game has already been started")
                 return
 
             payload = message.content.removeprefix("!startGame ").strip()
             parts = [item.strip() for item in payload.split(",")]
 
-            channel_id = int(parts[0])
+            game_data.channel_id = int(parts[0])
             if len(parts) == 3:
-                grid_size = [int(parts[1]), int(parts[2])] 
+                game_data.grid_size = [int(parts[1]), int(parts[2])] 
             
-            if len(grid_size) != 2:
+            if len(game_data.grid_size) != 2:
                 image_helper = ImageHelper([15, 15])
-                grid_size = [15, 15]
+                game_data.grid_size = [15, 15]
             else:
-                image_helper = ImageHelper(grid_size)
+                image_helper = ImageHelper(game_data.grid_size)
 
             if len(nations) != 0:
                 await message.channel.send("resumed session!")
-                host_ID = message.author.id
-                join_period = True
+                game_data.host_ID = message.author.id
+                game_data.join_period = True
                 return
 
             await message.channel.send("game has begun!")
 
-            if channel_id != 0:
+            if game_data.channel_id != 0:
                 image_helper.export("sent_images/map.png")
                 file = discord.File("sent_images/map.png")
-                channel = bot.get_channel(channel_id)
+                channel = bot.get_channel(game_data.channel_id)
                 await channel.send("the game has begun!", file=file)
                 await channel.send("DM me !help to learn about all commands")
-                join_period = True
+                game_data.join_period = True
 
-            host_ID = message.author.id
+            game_data.host_ID = message.author.id
 
-        elif (command.startswith("!") and host_ID == None):
+            game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
+
+        elif (command.startswith("!") and game_data.host_ID == None):
             await message.channel.send("game has not been started yet")
             return
 
         elif (command.startswith("!endjoinper")):
-            if host_ID != message.author.id:
+            if game_data.host_ID != message.author.id:
                 await message.channel.send("you are not the host of the game")
                 return
             
-            join_period = False
-            channel = bot.get_channel(channel_id)
+            game_data.join_period = False
+            channel = bot.get_channel(game_data.channel_id)
             await channel.send("The period to join the game has finished, the game begins!")
             image_helper.add_players(nations, True)
             
@@ -152,20 +157,26 @@ async def on_message(message):
             file = discord.File("sent_images/map.png")
             await channel.send("Here is the currrent map:", file=file)
 
+            game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
+
         elif (command.startswith("!endgame")):
-            if host_ID != message.author.id:
+            if game_data.host_ID != message.author.id:
                 await message.channel.send("you are not the host of the game")
                 return
             nation_data_path.write_text(json.dumps([]))
-            channel = bot.get_channel(channel_id)
+            channel = bot.get_channel(game_data.channel_id)
             winners = [n.name for n in nations]
             if len(winners) == 1:
                 await channel.send(f"the game has ended. the winner is {str(winners)[1:-1]}!")
             else:
                 await channel.send(f"the game has ended. the winners are {str(winners)[1:-1]}!")
 
+            game_data = Game(0, 0, None, False, [15, 15])
+
+            game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
+
         elif (command.startswith("!join")):
-            if not join_period:
+            if not game_data.join_period:
                 await message.channel.send("the period to join has passed")
                 return
         
@@ -216,7 +227,7 @@ async def on_message(message):
             failed = True
             while failed:
                 failed = False
-                nation_position = (random.randint(0, grid_size[0] - 1), random.randint(0, grid_size[1] - 1))
+                nation_position = (random.randint(0, game_data.grid_size[0] - 1), random.randint(0, game_data.grid_size[1] - 1))
                 for nation in nations:
                     if nation.position == nation_position:
                         failed = True
@@ -326,8 +337,8 @@ async def on_message(message):
                 target = (x + x_offset, y + y_offset)
 
                 # check for board boundaries
-                if not (0 <= target[0] < grid_size[0] and
-                        0 <= target[1] < grid_size[1]):
+                if not (0 <= target[0] < game_data.grid_size[0] and
+                        0 <= target[1] < game_data.grid_size[1]):
                     await message.channel.send("you cannot move outside the board")
                     return
 
@@ -421,7 +432,7 @@ async def on_message(message):
                 user = await bot.fetch_user(target_nation.ID)
                 await user.send(f"your nation, {target_nation.name} was destroyed by nation {nation.name}")
                 nations.remove(target_nation)
-                kill_count += 1
+                game_data.kill_count += 1
             else:
                 await message.channel.send(f"you attacked nation {target_nation.name}!")
                 user = await bot.fetch_user(target_nation.ID)
