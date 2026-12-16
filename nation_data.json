@@ -1,1 +1,119 @@
-[]
+[
+    {
+        "path": "nation_images/d25fd3ba-51ed-4246-aa2b-f6215c48b08a",
+        "position": [
+            9,
+            8
+        ],
+        "ID": 1289372145800974430,
+        "name": "Castile",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/67ab6a6c-b210-4800-90c8-100b7cfc894a",
+        "position": [
+            4,
+            0
+        ],
+        "ID": 1270888835621851267,
+        "name": " agartha",
+        "name_color": [0, 0, 0],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/14c314a6-d573-43e6-9fa5-caca6f7f846d",
+        "position": [
+            2,
+            12
+        ],
+        "ID": 1106697583990149143,
+        "name": " THE EMPIRE",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/50ee7f54-60ab-4853-b460-9417278ea038",
+        "position": [
+            0,
+            0
+        ],
+        "ID": 1424904431865958400,
+        "name": "MiLtoN",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/701436bf-ebbd-48e6-b6b5-dd608b534760",
+        "position": [
+            4,
+            2
+        ],
+        "ID": 1063538578057089044,
+        "name": "liverboy",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/cbf376a7-cec3-45af-85cc-26ada6823e70",
+        "position": [
+            11,
+            12
+        ],
+        "ID": 1271179555411066986,
+        "name": "Primer",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/2b1a5142-4e83-4ca5-bf28-c114b15da667",
+        "position": [
+            13,
+            8
+        ],
+        "ID": 1399485288832831519,
+        "name": "tacoland",
+        "name_color": [0, 0, 0],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/caeee6bd-8263-4dbd-90b7-9642ae4a8982",
+        "position": [
+            2,
+            5
+        ],
+        "ID": 930275056985194588,
+        "name": "@everyone @everyone @here",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    },
+    {
+        "path": "nation_images/4e7cfedd-538f-48c7-ba1b-0e5e7ebc9cc4",
+        "position": [
+            12,
+            1
+        ],
+        "ID": 225796646691143680,
+        "name": "Snuds",
+        "name_color": [255, 255, 255],
+        "AP": 0,
+        "health": 3,
+        "range": 3
+    }
+]

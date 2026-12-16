@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from image_helper import ImageHelper
 from nation import Nation
 from game import Game
-from PIL import Image
+from PIL import Image, ImageStat
 import discord
 import pathlib
 import asyncio
@@ -20,7 +20,7 @@ nation_data_path = pathlib.Path("nation_data.json")
 game_data_path = pathlib.Path("game_data.json")
 
 raw_data = json.loads(game_data_path.read_text())
-game_data = [Game(**n) for n in raw_data]
+game_data = Game(**raw_data)
 
 raw_nations = json.loads(nation_data_path.read_text())
 nations = [Nation(**n) for n in raw_nations]
@@ -55,7 +55,7 @@ bot = Bot()
     tzinfo=ZoneInfo("America/Los_Angeles") # change to your timezone if applicable
 ))
 async def daily_ap_grant():
-    global game_data
+    global game_data, nations
     
     if (game_data.join_period):
         print(f"join period is still running, {len(nations)} nations have joined!")
@@ -79,6 +79,9 @@ async def daily_ap_grant():
         await channel.send(f"Daily AP granted to all {len(nations)} nations!")
 
         game_data.kill_count = 0
+
+    nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+    game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
 
 
 @daily_ap_grant.before_loop
@@ -118,12 +121,6 @@ async def on_message(message):
                 game_data.grid_size = [15, 15]
             else:
                 image_helper = ImageHelper(game_data.grid_size)
-
-            if len(nations) != 0:
-                await message.channel.send("resumed session!")
-                game_data.host_ID = message.author.id
-                game_data.join_period = True
-                return
 
             await message.channel.send("game has begun!")
 
@@ -173,6 +170,9 @@ async def on_message(message):
 
             game_data = Game(0, 0, None, False, [15, 15])
 
+            nations.clear()
+
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
             game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
 
         elif (command.startswith("!join")):
@@ -224,6 +224,11 @@ async def on_message(message):
                 await message.channel.send("no clue how you got past basic detection but this is not an image")
                 return
 
+            stat = ImageStat.Stat(Image.open(nation_path).convert("RGB"))
+            avg_color = tuple(round(c) for c in stat.mean)
+            r, g, b = avg_color
+            color = (0, 0, 0) if 0.299*r + 0.587*g + 0.114*b > 128 else (255, 255, 255)
+
             failed = True
             while failed:
                 failed = False
@@ -233,13 +238,35 @@ async def on_message(message):
                         failed = True
                         break
 
-            nations.append(Nation(nation_path, nation_position, message.author.id, nation_name))
+            nations.append(Nation(nation_path, nation_position, message.author.id, nation_name, color))
             image_helper.add_players(nations, True)
 
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
             await message.channel.send("Here is your file:", file=file)
             print(f"nation {nation_name} joined! there are now {len(nations)} nations.")
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+
+        elif (command.startswith("!changenamecolor")):
+            if (not any(nation.ID == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+
+            color_data = command.removeprefix("!changenamecolor ").strip().split(",")
+
+            if (len(color_data) != 3):
+                await message.channel.send("please provide a 3 integer RGB value.")
+                return
+
+            color = []
+            for item in color_data:
+                color.append(int(item))
+            color = tuple(color)
+            
+            nation = next((n for n in nations if n.ID == message.author.id), None)
+
+            nation.name_color = color
+
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
         elif (command.startswith("!changename")):
@@ -312,8 +339,6 @@ async def on_message(message):
             if (len(directions) > nation.AP):
                 await message.channel.send("you cannot move this far, you do not have suffcient APs")
                 return
-            
-            nation.AP -= len(directions)
 
             for direction in directions:
                 direction = direction.strip().lower()
@@ -349,6 +374,7 @@ async def on_message(message):
 
                 # update
                 nation.position = target
+                nation.AP -= 1
 
             image_helper.add_players(nations, True)
             
@@ -370,11 +396,12 @@ async def on_message(message):
 
             data = message.content.removeprefix("!giveAP").strip()
             target = data.split(",")
-            target = (int(target[0]), int(target[1]))
 
             if len(target) != 2:
                 await message.channel.send("this is a 2d grid, give cords in the format (0, 5)")
                 return
+            
+            target = (int(target[0]), int(target[1]))
 
             if not target in image_helper.get_points_radius(nation.position, nation.range):
                 await message.channel.send("this target is not in range")

@@ -79,11 +79,7 @@ class ImageHelper:
                 position = self.get_position(nation.position)
                 text_pos = (position[0][0], position[1][1] - 45)
                 font = ImageFont.truetype(self.font_name, 45)
-                stat = ImageStat.Stat(self.nation_image.convert("RGB"))
-                avg_color = tuple(round(c) for c in stat.mean)
-                r, g, b = avg_color
-                color = (0, 0, 0) if 0.299*r + 0.587*g + 0.114*b > 128 else (255, 255, 255)
-                self.draw.text(text_pos, nation.name, fill=color, font=font)
+                self.draw.text(text_pos, nation.name, fill=nation.name_color, font=font)
         else:
             for nation in nations:
                 self.add_image(nation.path, nation.position)
