@@ -1,0 +1,7 @@
+{
+    "default": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "calligraphy": "/usr/share/fonts/opentype/urw-base35/Z003-MediumItalic.otf", 
+    "geometric": "/usr/share/fonts/opentype/urw-base35/URWGothic-Demi.otf", 
+    "retro": "/usr/share/fonts/opentype/urw-base35/URWBookman-Light.otf", 
+    "typewriter": "/usr/share/fonts/truetype/freefont/FreeMonoBoldOblique.ttf"
+}

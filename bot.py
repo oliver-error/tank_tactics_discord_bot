@@ -13,8 +13,9 @@ import json
 import random
 import uuid
 
-path = pathlib.Path(r"C:\Users\tyler\OneDrive\Documents\discordBotToken.txt") # replace with your path
+path = pathlib.Path(r"/home/smoliv/Desktop/token.txt") # replace with your path
 token = path.read_text()
+fonts = json.loads(pathlib.Path("fonts.json").read_text())
 
 nation_data_path = pathlib.Path("nation_data.json")
 game_data_path = pathlib.Path("game_data.json")
@@ -90,7 +91,7 @@ async def before_daily_ap_grant():
 
 @bot.event
 async def on_message(message):
-    global image_helper, game_data, nations, nation_data_path
+    global image_helper, game_data, nations, nation_data_path, fonts
 
     command = message.content.lower()
     if message.author == bot.user:
@@ -109,7 +110,7 @@ async def on_message(message):
                 await message.channel.send("game has already been started")
                 return
 
-            payload = message.content.removeprefix("!startGame ").strip()
+            payload = command.removeprefix("!startGame ").strip()
             parts = [item.strip() for item in payload.split(",")]
 
             game_data.channel_id = int(parts[0])
@@ -155,6 +156,7 @@ async def on_message(message):
             await channel.send("Here is the currrent map:", file=file)
 
             game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
+            await message.channel.send("join period ended!")
 
         elif (command.startswith("!endgame")):
             if game_data.host_ID != message.author.id:
@@ -174,6 +176,7 @@ async def on_message(message):
 
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
             game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
+            await message.channel.send("game ended!")
 
         elif (command.startswith("!join")):
             if not game_data.join_period:
@@ -196,7 +199,7 @@ async def on_message(message):
 
             size = attachment.size / (1024 * 1024)
 
-            nation_name = message.content.removeprefix("!join ")
+            nation_name = command.removeprefix("!join ")
 
             if (size > 8):
                 await message.channel.send("the filesize is too large, please reduce the size of your image")
@@ -238,12 +241,13 @@ async def on_message(message):
                         failed = True
                         break
 
-            nations.append(Nation(nation_path, nation_position, message.author.id, nation_name, color))
+            nations.append(Nation(nation_path, nation_position, message.author.id, nation_name, color, game_data.default_font))
             image_helper.add_players(nations, True)
 
             image_helper.export("sent_images/map.png")
             file = discord.File("sent_images/map.png")
-            await message.channel.send("Here is your file:", file=file)
+            await message.channel.send("Welcome to the game!")
+            await message.channel.send("Here is the map in its current state:", file=file)
             print(f"nation {nation_name} joined! there are now {len(nations)} nations.")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
 
@@ -260,21 +264,26 @@ async def on_message(message):
 
             color = []
             for item in color_data:
-                color.append(int(item))
+                try:
+                    color.append(int(item))
+                except Exception as e:
+                    await message.channel.send("something went wrong with the conversion, please put it in the format !changenamecolor r, g, b")
+                    return
             color = tuple(color)
-            
+
             nation = next((n for n in nations if n.ID == message.author.id), None)
 
             nation.name_color = color
 
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+            await message.channel.send(f"name color changed to {color_data}!")
 
         elif (command.startswith("!changename")):
             if (not any(nation.ID == message.author.id for nation in nations)):
                 await message.channel.send("you have not created a nation, run !addNation")
                 return
 
-            nation_name = message.content.removeprefix("!changeName ")
+            nation_name = command.removeprefix("!changeName ")
 
             if (any(nation.name == nation_name for nation in nations)):
                 await message.channel.send("this nation name is aready taken.")
@@ -289,6 +298,31 @@ async def on_message(message):
             nation.name = nation_name
 
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+            await message.channel.send(f"nation name changed to {nation_name}!")
+
+        elif (command.startswith("!listfonts")):
+            send_str = ""
+            for font in fonts.keys():
+                send_str += f"{font}\n"
+            await message.channel.send(f"here are all fonts:\n{send_str}")
+
+        elif (command.startswith("!changefont")):
+            if (not any(nation.ID == message.author.id for nation in nations)):
+                await message.channel.send("you have not created a nation, run !addNation")
+                return
+            
+            target_font = command.removeprefix("!changefont ")
+
+            try:
+                font = fonts[target_font]
+            except KeyError:
+                await message.channel.send("this font does not exist, run !listfonts")
+                return
+
+            nation = next((n for n in nations if n.ID == message.author.id), None)
+
+            nation.font_name = font
+            await message.channel.send(f"changed font successfully to {font}!")
 
         elif (command.startswith("!rules")):
             await message.channel.send("rules: https://docs.google.com/presentation/d/1PGgPkk_rpWyN8VMRFu5Jn6UKue31fjpixosyH84MsTE/edit?usp=sharing")
@@ -335,7 +369,7 @@ async def on_message(message):
                 await message.channel.send("you do not have enough APs for this")
                 return
 
-            directions = message.content.removeprefix("!move").strip().split(",")
+            directions = command.removeprefix("!move").strip().split(",")
             if (len(directions) > nation.AP):
                 await message.channel.send("you cannot move this far, you do not have suffcient APs")
                 return
@@ -394,7 +428,7 @@ async def on_message(message):
                 await message.channel.send("you do not have enough APs for this")
                 return
 
-            data = message.content.removeprefix("!giveAP").strip()
+            data = command.removeprefix("!giveAP").strip()
             target = data.split(",")
 
             if len(target) != 2:
@@ -431,7 +465,7 @@ async def on_message(message):
                 await message.channel.send("you do not have enough APs for this")
                 return
 
-            data = message.content.removeprefix("!attack").strip()
+            data = command.removeprefix("!attack").strip()
             target = data.split(",")
             target = (int(target[0]), int(target[1]))
 
@@ -465,6 +499,7 @@ async def on_message(message):
                 user = await bot.fetch_user(target_nation.ID)
                 await user.send(f"your nation, {target_nation.name} was attacked by nation {nation.name}")
             nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+            game_data_path.write_text(json.dumps(game_data, default=vars, indent=4))
 
         elif(command.startswith("!extendrange")):
             if (not any(nation.ID == message.author.id for nation in nations)):

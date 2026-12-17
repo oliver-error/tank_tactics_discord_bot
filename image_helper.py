@@ -1,10 +1,13 @@
 from PIL import Image, ImageDraw, ImageFont, ImageStat
+from pathlib import Path
+import json
 
 class ImageHelper:
     def __init__(self, grid_dimensions):
         self.grid_dimensions = grid_dimensions
         width, height = grid_dimensions[0] * 210, grid_dimensions[1] * 210
-        self.font_name = "arial.ttf"
+        self.font_name = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        self.fonts = json.loads(Path("fonts.json").read_text())
         self.image = Image.new("RGB", (width, height), color=(200, 200, 200))
         self.draw = ImageDraw.Draw(self.image)
 
@@ -78,7 +81,7 @@ class ImageHelper:
                 self.add_image(nation.path, nation.position)
                 position = self.get_position(nation.position)
                 text_pos = (position[0][0], position[1][1] - 45)
-                font = ImageFont.truetype(self.font_name, 45)
+                font = ImageFont.truetype(nation.font_name, 45)
                 self.draw.text(text_pos, nation.name, fill=nation.name_color, font=font)
         else:
             for nation in nations:

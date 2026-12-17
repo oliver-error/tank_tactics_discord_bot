@@ -7,3 +7,4 @@ class Game:
     host_ID: int
     join_period: bool
     grid_size: list
+    default_font: str

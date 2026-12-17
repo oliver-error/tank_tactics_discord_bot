@@ -7,6 +7,7 @@ class Nation:
     ID: int
     name: str
     name_color: tuple
+    font_name: str
     AP: int = 0
     health: int = 3
     range: int = 3
