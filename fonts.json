@@ -1,7 +1,14 @@
 {
-    "default": "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "calligraphy": "/usr/share/fonts/opentype/urw-base35/Z003-MediumItalic.otf", 
-    "geometric": "/usr/share/fonts/opentype/urw-base35/URWGothic-Demi.otf", 
-    "retro": "/usr/share/fonts/opentype/urw-base35/URWBookman-Light.otf", 
-    "typewriter": "/usr/share/fonts/truetype/freefont/FreeMonoBoldOblique.ttf"
+    "default": "/fonts/default.ttf",
+    "calligriphy": "/fonts/calligriphy.ttf",
+    "comic": "/fonts/comic.ttf",
+    "mideval": "/fonts/mideval.ttf",
+    "pixel": "/fonts/pixel.ttf",
+    "scifi": "/fonts/scifi.ttf",
+    "secret": "/fonts/secret.ttf",
+    "sga-pixelated": "/fonts/sga-pixelated.ttf",
+    "sga-stylized": "/fonts/sga-stylized.ttf",
+    "stencil": "/fonts/stencil.ttf",
+    "typewriter": "/fonts/typewriter.ttf",
+    "wingdings": "/fonts/wingdings.ttf"
 }

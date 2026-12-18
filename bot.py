@@ -322,7 +322,8 @@ async def on_message(message):
             nation = next((n for n in nations if n.ID == message.author.id), None)
 
             nation.font_name = font
-            await message.channel.send(f"changed font successfully to {font}!")
+            nation_data_path.write_text(json.dumps(nations, default=vars, indent=4))
+            await message.channel.send(f"changed font successfully to {target_font}!")
 
         elif (command.startswith("!rules")):
             await message.channel.send("rules: https://docs.google.com/presentation/d/1PGgPkk_rpWyN8VMRFu5Jn6UKue31fjpixosyH84MsTE/edit?usp=sharing")

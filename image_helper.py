@@ -6,9 +6,15 @@ class ImageHelper:
     def __init__(self, grid_dimensions):
         self.grid_dimensions = grid_dimensions
         width, height = grid_dimensions[0] * 210, grid_dimensions[1] * 210
+        self.background_image = Image.open("background.png")
+        self.background_image = self.background_image.resize((width, height))
+
         self.font_name = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
         self.fonts = json.loads(Path("fonts.json").read_text())
         self.image = Image.new("RGB", (width, height), color=(200, 200, 200))
+        x = (self.image.width - width) // 2
+        y = (self.image.height - height) // 2
+        self.image.paste(self.background_image, (x, y))
         self.draw = ImageDraw.Draw(self.image)
 
         font = ImageFont.truetype(self.font_name, 35)

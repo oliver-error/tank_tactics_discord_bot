@@ -1,11 +1,25 @@
-commmands:
-!startGame - starts the game, call with !startGame announcment channel id, grid x, grid y (all but channel ID optional)
-!join - adds yourself to the game (nation image must be added as an attachment), call with !join nation name (nation name and nation image required)
-!endJoinPer - stops pepole from joining and starts the auto AP gain (game must be started), call with !endJoinPer (you must be host)
-!showRange - highlights your range (requires you to be in the game), call with !showRange
-!show - shows the current map (the game to be started), call with !show
-!getInfo - gets all info from your nation (requires you to be in the game), call with !getInfo
-!move - moves to a tile adjacent to your current position (1 AP) (requires you to be in the game), call with !move direction, direction [directon must be up down left or right, you can add as many or few directions seprated by commas]
-!giveAP - gives one AP to specified position within range (1 AP) (requires you to be in the game), call with !giveAP position [position must be x, y]
-!attack - damages one nation within range (1 AP) (requires you to be in the game), call with !attack position [position must be x, y]
-!extendRange - extends your range by 1 (2 AP) (requires you to be in the game), call with !extendRange
+#bot commands
+*`[required]` • `(note)`*
+
+### -- utility --
+* **`!rules`** - Sends a link to the game rules slideshow.
+* **`!startGame [channel_id, grid_x, grid_y`** - Starts a new game *(Grid sizes optional)*.
+* **`!join [nation_name]`** - Adds you to the game *(Requires an attached nation image)*.
+* **`!endJoinPer`** - Closes the join period and starts automatic AP gain *(Host only; game must be started)*.
+* **`!show`** - Displays the current map *(Game must be started)*.
+* **`!showRange`** - Highlights your nation's range *(Must be in-game)*.
+* **`!getInfo`** - Displays all stats and info for your nation *(Must be in-game)*.
+
+### -- customization --
+*all customization options require you to be in the game.*
+* **`!changeName [new_name]`** - Changes your nation's name.
+* **`!changeNameColor [red, green, blue]`** - Changes your nation's name color *(must be supplied in RGB format)*.
+* **`!listFonts`** - sends all avalible fonts.
+* **`!changeFont [font]`** - changes your nation's font to the one specified.
+
+### -- actions --
+*all actions require you to be in the game.*
+* **`!move [dir1, dir2, ...]`** - Moves to adjacent tiles using `up`, `down`, `left`, or `right` *(1 AP per move)*.
+* **`!giveAP [x, y]`** - Gives 1 AP to the nation at the specified coordinates within range *(1 AP)*.
+* **`!attack [x, y]`** - Damages the nation at the specified coordinates within range *(1 AP)*.
+* **`!extendRange`** - Increases your range by 1 *(2 AP)*.
