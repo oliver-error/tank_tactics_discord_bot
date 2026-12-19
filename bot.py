@@ -429,7 +429,7 @@ async def on_message(message):
                 await message.channel.send("you do not have enough APs for this")
                 return
 
-            data = command.removeprefix("!giveAP").strip()
+            data = command.removeprefix("!giveap").strip()
             target = data.split(",")
 
             if len(target) != 2:
